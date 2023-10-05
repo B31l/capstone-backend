@@ -33,7 +33,7 @@ async def show_chat(id: int, session=Depends(get_session)) -> Chat:
 
 # C
 @chat_router.post("/new", response_model=Chat)
-async def creaet_chat(input_data: Chat, group_id: int, creator_id: int, session=Depends(get_session)) -> Group:
+async def creaet_chat(input_data: Chat, group_id: int, creator_id: int, session=Depends(get_session)) -> Chat:
     group = session.get(Group, group_id)
     creator = session.get(User, creator_id)
     if creator and group:
