@@ -7,7 +7,7 @@ from sqlmodel import SQLModel
 
 class UserBase(SQLModel):
     email: EmailStr
-    social : str
+    social: str
     name: str | None
     info: str | None
     photo_url: str | None

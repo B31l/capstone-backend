@@ -20,13 +20,17 @@ async def show_users(session=Depends(get_session)) -> List[User]:
     return users
 
 
-# id를 사용한 유저 조회
-# 참고로 frontend에서 사용할 UID는 사용자의 id에, @100000000을 더한 값
-@user_router.get("/{id}", response_model=User)
-async def show_user(id: int, session=Depends(get_session)) -> User:
-    user = session.get(User, id)
+# 로그인
+@user_router.post('/signin', response_model=User)
+async def sign_user_in(input_data: UserSign, session=Depends(get_session)) -> User:
+    user = session.exec(
+        select(User)
+        .where(User.email == input_data.email, User.social == input_data.social)
+    ).first()
+
     if user:
         return user
+
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
         detail="존재하지 않음"
@@ -51,23 +55,6 @@ async def sign_user_up(input_data: User, session=Depends(get_session)) -> User:
     session.commit()
     session.refresh(user)
     return user
-
-
-# 로그인
-@user_router.get('/signin', response_model=User)
-async def sign_user_in(input_data: UserSign, session = Depends(get_session)) -> User:
-    user = session.exec(
-        select(User)
-        .where(User.email == input_data.email, User.social == input_data.social)
-    ).first()
-
-    if user:
-        return user
-
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="존재하지 않음"
-    )
 
 
 # 회원정보 수정
@@ -100,6 +87,19 @@ async def delete_user(id: int, session=Depends(get_session)) -> dict:
             "message": "회원정보 삭제 성공"
         }
 
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="존재하지 않음"
+    )
+
+
+# id를 사용한 유저 조회
+# 참고로 frontend에서 사용할 UID는 사용자의 id에, @100000000을 더한 값
+@user_router.get("/{id}", response_model=User)
+async def show_user(id: int, session=Depends(get_session)) -> User:
+    user = session.get(User, id)
+    if user:
+        return user
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
         detail="존재하지 않음"
