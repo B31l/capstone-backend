@@ -20,52 +20,90 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SECRET_FILE = os.path.join(BASE_DIR, '../secrets.json')
 secrets = json.loads(open(SECRET_FILE).read())
 KEY = secrets["KEY"]
-@group_router.get("/invite/{userID}/{groupID}")
-async def invite(user_id: int, group_id: int, session=Depends(get_session)) -> dict:
-    SMTP_SSL_PORT = 465
-    SMTP_SERVER = "smtp.gmail.com"
-    SENDER_EMAIL = KEY["mail"]["EMAIL"]
-    SENDER_PASSWORD = KEY["mail"]["PW"]
 
-    # RECEIVER_EMAIL = session.query(User).filter(User.id == user_id).first().email
-    RECEIVER_EMAIL = session.exec(
-        select(User)
-        .where(User.id == user_id)
-    ).first().email
 
-    context = ssl.create_default_context()
-    # group_name = session.query(Group).filter(Group.id == group_id).first().title
-    group_name = session.exec(
-        select(Group)
-        .where(Group.id == group_id)
-    ).first().title
+@group_router.get("/invite")
+async def invite(group_id: int, user_id: int, session=Depends(get_session)) -> dict:
+    group = session.get(Group, group_id)
+    if not Group:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="그룹? 존재하지 않음"
+        )
 
-    link = f"http://localhost:8000/groups/join/{group_id}?user_id={user_id}"
-    html_content = f"""
-    <html>
-        <body>
-            <p>안녕하세요! StudyAPP에서 사용자에게 {group_name} 그룹 초대를 받았습니다.</p>
-            <p>다음 링크를 클릭하세요:</p>
-            <form action={link} method="post">
-            <button type="submit"><u>그룹초대수락</u></button>
-    </form>
-        </body>
-    </html>
-    """
+    user = session.get(User, user_id)
+    if not User:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="유저? 존재하지 않음"
+        )
 
-    msg = MIMEMultipart()
-    msg['From'] = SENDER_EMAIL
-    msg['To'] = RECEIVER_EMAIL
-    msg['Subject'] = "StudyApp 그룹 초대 안내"
-    msg.attach(MIMEText(html_content, 'html'))
+    group.participants.append(user)
+    session.add(group)
+    session.commit()
+    session.refresh(group)
+    return group
 
-    with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_SSL_PORT, context=context) as server:
-        server.login(SENDER_EMAIL, SENDER_PASSWORD)
-        server.sendmail(SENDER_EMAIL, RECEIVER_EMAIL, msg.as_string())
 
-    return {
-        "INVITE": "SUCCESS"
-    }
+@group_router.get("/participants")
+async def show_participants(group_id: int, session=Depends(get_session)) -> List[User]:
+    group = session.get(Group, group_id)
+    if not Group:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="그룹? 존재하지 않음"
+        )
+
+    return group.participants
+
+
+
+# @group_router.get("/invite/{userID}/{groupID}")
+# async def invite(user_id: int, group_id: int, session=Depends(get_session)) -> dict:
+#     SMTP_SSL_PORT = 465
+#     SMTP_SERVER = "smtp.gmail.com"
+#     SENDER_EMAIL = KEY["mail"]["EMAIL"]
+#     SENDER_PASSWORD = KEY["mail"]["PW"]
+#
+#     # RECEIVER_EMAIL = session.query(User).filter(User.id == user_id).first().email
+#     RECEIVER_EMAIL = session.exec(
+#         select(User)
+#         .where(User.id == user_id)
+#     ).first().email
+#
+#     context = ssl.create_default_context()
+#     # group_name = session.query(Group).filter(Group.id == group_id).first().title
+#     group_name = session.exec(
+#         select(Group)
+#         .where(Group.id == group_id)
+#     ).first().title
+#
+#     link = f"http://localhost:8000/groups/join/{group_id}?user_id={user_id}"
+#     html_content = f"""
+#     <html>
+#         <body>
+#             <p>안녕하세요! StudyAPP에서 사용자에게 {group_name} 그룹 초대를 받았습니다.</p>
+#             <p>다음 링크를 클릭하세요:</p>
+#             <form action={link} method="post">
+#             <button type="submit"><u>그룹초대수락</u></button>
+#     </form>
+#         </body>
+#     </html>
+#     """
+#
+#     msg = MIMEMultipart()
+#     msg['From'] = SENDER_EMAIL
+#     msg['To'] = RECEIVER_EMAIL
+#     msg['Subject'] = "StudyApp 그룹 초대 안내"
+#     msg.attach(MIMEText(html_content, 'html'))
+#
+#     with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_SSL_PORT, context=context) as server:
+#         server.login(SENDER_EMAIL, SENDER_PASSWORD)
+#         server.sendmail(SENDER_EMAIL, RECEIVER_EMAIL, msg.as_string())
+#
+#     return {
+#         "INVITE": "SUCCESS"
+#     }
 
 
 # R
@@ -109,7 +147,7 @@ async def creaet_group(input_data: GroupCreate, creator_id: int, session=Depends
         for key, value in group_data.items():
             setattr(group, key, value)
         group.creator_id = creator_id
-
+        group.participants.append(creator)
         session.add(group)
         session.commit()
         session.refresh(group)
