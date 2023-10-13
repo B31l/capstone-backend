@@ -33,15 +33,15 @@ async def show_chat(id: int, session=Depends(get_session)) -> Chat:
 
 # C
 @chat_router.post("/new", response_model=Chat)
-async def creaet_chat(input_data: Chat, group_id: int, creator_id: int, session=Depends(get_session)) -> Chat:
+async def creaet_chat(input_data: Chat, group_id: int, writer_id: int, session=Depends(get_session)) -> Chat:
     group = session.get(Group, group_id)
-    creator = session.get(User, creator_id)
+    creator = session.get(User, writer_id)
     if creator and group:
         chat = Chat()
         chat_data = input_data.dict(exclude_unset=True)
         for key, value in chat_data.items():
             setattr(chat, key, value)
-        chat.creator_id = creator_id
+        chat.writer_id = writer_id
         chat.group_id = group_id
 
         session.add(chat)
