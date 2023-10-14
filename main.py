@@ -1,14 +1,17 @@
 ## main.py
 # uvicorn main:app --reload
 
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from starlette.middleware.cors import CORSMiddleware
+from connectionManager import ConnectionManager
 from routes.chats import chat_router
 from routes.groups import group_router
 from routes.notes import note_router
 from routes.plans import plan_router
 from routes.todos import todo_router
 from routes.users import user_router
+import datetime
+import json
 import uvicorn
 
 app = FastAPI()
@@ -18,6 +21,7 @@ app.include_router(note_router, prefix="/note")
 app.include_router(plan_router, prefix="/plan")
 app.include_router(todo_router, prefix="/todo")
 app.include_router(user_router, prefix="/user")
+manager = ConnectionManager()
 
 # CORS 예외 URL 설정
 # React 기본 포트인 3000 등록
@@ -41,6 +45,61 @@ async def welcome() -> dict:
     return {
         "message": "Hello World"
     }
+
+html = """
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Chat</title>
+    </head>
+    <body>
+        <h1>WebSocket Chat</h1>
+        <h2>Your ID: <span id="ws-id"></span></h2>
+        <form action="" onsubmit="sendMessage(event)">
+            <input type="text" id="messageText" autocomplete="off"/>
+            <button>Send</button>
+        </form>
+        <ul id='messages'>
+        </ul>
+        <script>
+            var client_id = Date.now()
+            document.querySelector("#ws-id").textContent = client_id;
+            var ws = new WebSocket(`ws://localhost:8000/ws/${client_id}`);
+            ws.onmessage = function(event) {
+                var messages = document.getElementById('messages')
+                var message = document.createElement('li')
+                var content = document.createTextNode(event.data)
+                message.appendChild(content)
+                messages.appendChild(message)
+            };
+            function sendMessage(event) {
+                var input = document.getElementById("messageText")
+                ws.send(input.value)
+                input.value = ''
+                event.preventDefault()
+            }
+        </script>
+    </body>
+</html>
+"""
+
+
+@app.websocket("/ws/{client_id}")
+async def websocket_endpoint(websocket: WebSocket, client_id: int):
+    await manager.connect(websocket)
+    now = datetime.datetime.now()
+    current_time = now.strftime("%H:%M")
+    try:
+        while True:
+            data = await websocket.receive_text()
+            # await manager.send_personal_message(f"You wrote: {data}", websocket)
+            message = {"time": current_time, "clientId": client_id, "message": data}
+            await manager.broadcast(json.dumps(message))
+
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+        message = {"time": current_time, "clientId": client_id, "message": "Offline"}
+        await manager.broadcast(json.dumps(message))
 
 
 if __name__ == "__main__":

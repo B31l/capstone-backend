@@ -20,6 +20,19 @@ async def show_users(session=Depends(get_session)) -> List[User]:
     return users
 
 
+# id를 사용한 유저 조회
+# 참고로 frontend에서 사용할 UID는 사용자의 id에, @100000000을 더한 값
+@user_router.get("/{id}", response_model=User)
+async def show_user(id: int, session=Depends(get_session)) -> User:
+    user = session.get(User, id)
+    if user:
+        return user
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="존재하지 않음"
+    )
+
+
 # 로그인
 @user_router.post('/signin', response_model=User)
 async def sign_user_in(input_data: UserSign, session=Depends(get_session)) -> User:
@@ -93,14 +106,6 @@ async def delete_user(id: int, session=Depends(get_session)) -> dict:
     )
 
 
-# id를 사용한 유저 조회
-# 참고로 frontend에서 사용할 UID는 사용자의 id에, @100000000을 더한 값
-@user_router.get("/{id}", response_model=User)
-async def show_user(id: int, session=Depends(get_session)) -> User:
-    user = session.get(User, id)
-    if user:
-        return user
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="존재하지 않음"
-    )
+# 그룹 탈퇴
+# @user_router.put("/exit/{group_id}")
+# async def 
