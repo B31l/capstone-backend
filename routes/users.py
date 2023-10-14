@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, status, Depends
 from sqlmodel import select
 
 from database import get_session
-from tables import User
+from tables import User, Group
 from models.users import UserSign, UserUpdate
 from typing import List
 
@@ -32,6 +32,16 @@ async def show_user(id: int, session=Depends(get_session)) -> User:
         detail="존재하지 않음"
     )
 
+
+@user_router.get("/participation/{id}", response_model=List[Group])
+async def show_participation(id: int, session=Depends(get_session)) -> List[Group]:
+    user = session.get(User, id)
+    if user:
+        return user.participated_groups
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="존재하지 않음"
+    )
 
 # 로그인
 @user_router.post('/signin', response_model=User)
@@ -104,8 +114,3 @@ async def delete_user(id: int, session=Depends(get_session)) -> dict:
         status_code=status.HTTP_404_NOT_FOUND,
         detail="존재하지 않음"
     )
-
-
-# 그룹 탈퇴
-# @user_router.put("/exit/{group_id}")
-# async def 
