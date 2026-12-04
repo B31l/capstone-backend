@@ -17,7 +17,7 @@
 
 ## 실행
 
-MySQL 연결 정보를 프로젝트 루트의 `secrets.json`에 설정
+프로젝트 루트에 secrets.json을 만들고 MySQL 연결 정보 입력
 
 ```json
 {
@@ -36,6 +36,6 @@ pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
-API 문서는 `http://127.0.0.1:8000/docs 참조
+API 문서는 `http://127.0.0.1:8000/docs` 참조
 
-현재 환경에서 실행하려면 DB 초기화와 의존성 확인이 필요 (리포지토리에 인증정보 없음)
+실행 전 DB 초기화와 의존성 확인 필요
